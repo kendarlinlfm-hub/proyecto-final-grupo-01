@@ -29,7 +29,7 @@ from modulos.constantes import (
 # se pueden borrar de aquí y importarlas de allá)
 # ---------------------------------------------------------------------------
 
-# Autor: Integrante 2
+# Autor: vianny rodriguez florian
 def leer_texto(mensaje):
     """Pide un texto no vacío.
     Recibe: mensaje (str) que se muestra al usuario.
@@ -43,7 +43,7 @@ def leer_texto(mensaje):
         print("  Error: el campo no puede estar vacío.")
 
 
-# Autor: Integrante 2
+# Autor: vianny rodriguez florian
 def leer_entero(mensaje, minimo, maximo):
     """Pide un número entero dentro de un rango, sin cerrarse con errores.
     Recibe: mensaje (str), minimo (int) y maximo (int), ambos inclusive.
@@ -61,7 +61,7 @@ def leer_entero(mensaje, minimo, maximo):
             return numero
 
 
-# Autor: Integrante 2
+# Autor: vianny rodriguez florian
 def buscar_elemento(lista, valor):
     """Busca un texto en una lista sin distinguir mayúsculas/minúsculas.
     Recibe: lista (list de str) y valor (str) a buscar.
@@ -74,7 +74,7 @@ def buscar_elemento(lista, valor):
     return posicion
 
 
-# Autor: Integrante 2
+# Autor: vianny rodriguez florian
 def elegir_de_lista(titulo, opciones):
     """Muestra una lista numerada y pide que el usuario elija una opción.
     Recibe: titulo (str) y opciones (list de str, con al menos 1 elemento).
@@ -90,7 +90,7 @@ def elegir_de_lista(titulo, opciones):
 # Años escolares
 # ---------------------------------------------------------------------------
 
-# Autor: Integrante 2
+# Autor: vianny rodriguez florian
 def crear_anio_escolar(anios):
     """Registra un año escolar con formato AAAA-AAAA (ej. 2026-2027).
     Recibe: anios (list de str) con los años ya creados; se modifica aquí.
@@ -123,7 +123,7 @@ def crear_anio_escolar(anios):
 # Periodos y materias
 # ---------------------------------------------------------------------------
 
-# Autor: Integrante 2
+# Autor: vianny rodriguez florian
 def crear_periodo_y_materias(anios, periodos, materias):
     """Crea periodos para un año escolar y registra materias.
     Recibe: anios (list de str), periodos (list de str con formato
@@ -173,7 +173,7 @@ def crear_periodo_y_materias(anios, periodos, materias):
 # Secciones
 # ---------------------------------------------------------------------------
 
-# Autor: Integrante 2
+# Autor: vianny rodriguez florian
 def crear_secciones(materias, secciones):
     """Crea secciones (A, B, 1, 2...) para una materia existente.
     Recibe: materias (list de str) y secciones (list de str con formato
@@ -209,7 +209,7 @@ def crear_secciones(materias, secciones):
 # Reglas de evaluación
 # ---------------------------------------------------------------------------
 
-# Autor: Integrante 2
+# Autor: vianny rodriguez florian
 def configurar_reglas_evaluacion(criterios, porcentajes):
     """Pide los criterios de evaluación (examen, tareas, etc.) con su porcentaje,
     validando que sumen exactamente 100, y luego la nota mínima de aprobación.
@@ -263,7 +263,7 @@ def configurar_reglas_evaluacion(criterios, porcentajes):
 # Listado de la configuración
 # ---------------------------------------------------------------------------
 
-# Autor: Integrante 2
+# Autor: vianny rodriguez florian
 def listar_configuracion(anios, periodos, materias, secciones,
                          criterios, porcentajes, nota_minima):
     """Muestra en consola toda la configuración inicial registrada.
@@ -304,7 +304,7 @@ def listar_configuracion(anios, periodos, materias, secciones,
 # Submenú del administrador
 # ---------------------------------------------------------------------------
 
-# Autor: Integrante 2
+# Autor: vianny rodriguez florian
 def menu_configuracion_inicial(anios, periodos, materias, secciones,
                                criterios, porcentajes, nota_minima):
     """Submenú de configuración inicial. Se repite hasta elegir volver.
