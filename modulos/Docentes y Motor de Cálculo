@@ -1,0 +1,304 @@
+"""
+notas_calculo.py - Docentes y motor de cálculo (Pasos 3 y 4).
+
+Permite que un docente vea sus secciones ('Materia | Sección'), elija un
+estudiante inscrito y digite sus calificaciones (validadas entre 0 y 100).
+El motor multiplica cada nota por el porcentaje configurado en el Paso 1,
+suma el total y asigna el estado: Aprobado, Completivo o Reprobado.
+No usa variables globales: todos los datos se reciben por parámetro (listas)
+y se modifican ahí mismo.
+
+Formatos de listas (compatibles con usuarios_inscripciones.py):
+  asignaciones   : [id_docente, nombre_docente, seccion]
+  inscripciones  : [id_estudiante, nombre_estudiante, seccion, creditos]
+  criterios      : [nombre_evaluacion, porcentaje]      (configurados en el Paso 1)
+  calificaciones : [id_estudiante, nombre_estudiante, seccion, notas,
+                    nota_final, estado]   (notas = lista de float, en el
+                    mismo orden que criterios)
+"""
+
+NOTA_MINIMA = 0.0
+NOTA_MAXIMA = 100.0
+NOTA_APROBADO = 70.0      # nota_final >= 70            -> Aprobado
+NOTA_COMPLETIVO = 50.0    # 50 <= nota_final < 70       -> Completivo
+ESTADO_APROBADO = "Aprobado"
+ESTADO_COMPLETIVO = "Completivo"
+ESTADO_REPROBADO = "Reprobado"
+
+
+# ---------------------------------------------------------------------------
+# Funciones auxiliares (compatibles con usuarios_inscripciones.py)
+# ---------------------------------------------------------------------------
+
+def leer_entero(mensaje, minimo, maximo):
+    """Pide un número entero dentro de un rango, sin cerrarse con errores.
+    Recibe: mensaje (str), minimo (int) y maximo (int), ambos inclusive.
+    Retorna: el entero validado (int)."""
+    while True:
+        dato = input(mensaje).strip()
+        if not dato.isdigit():
+            print("  Error: escriba un número entero.")
+            continue
+        numero = int(dato)
+        if numero < minimo or numero > maximo:
+            print(f"  Error: el valor debe estar entre {minimo} y {maximo}.")
+        else:
+            return numero
+
+
+def elegir_de_lista(titulo, opciones):
+    """Muestra una lista numerada y pide que el usuario elija una opción.
+    Recibe: titulo (str) y opciones (list de str, con al menos 1 elemento).
+    Retorna: la posición elegida en la lista (int, empieza en 0)."""
+    print(titulo)
+    for i in range(len(opciones)):
+        print(f"  {i + 1}. {opciones[i]}")
+    elegida = leer_entero("Seleccione una opción: ", 1, len(opciones))
+    return elegida - 1
+
+
+def leer_nota(mensaje):
+    """Pide una nota decimal y repite hasta que esté entre 0 y 100.
+    Recibe: mensaje (str) que se muestra al usuario.
+    Retorna: la nota validada (float)."""
+    while True:
+        dato = input(mensaje).strip().replace(",", ".")
+        try:
+            nota = float(dato)
+        except ValueError:
+            print("  Error: escriba un número (ej. 85 o 78.5).")
+            continue
+        if nota < NOTA_MINIMA or nota > NOTA_MAXIMA:
+            print(f"  Error: la nota debe estar entre {NOTA_MINIMA:.0f} y {NOTA_MAXIMA:.0f}.")
+        else:
+            return nota
+
+
+# ---------------------------------------------------------------------------
+# Búsquedas y filtros
+# ---------------------------------------------------------------------------
+
+def obtener_secciones_docente(id_docente, asignaciones):
+    """Obtiene las secciones asignadas a un docente.
+    Recibe: id_docente (str) y asignaciones (list de list).
+    Retorna: lista de secciones (list de str)."""
+    secciones = []
+    for asig in asignaciones:
+        if asig[0].upper() == id_docente.upper():
+            secciones.append(asig[2])
+    return secciones
+
+
+def obtener_estudiantes_seccion(seccion, inscripciones):
+    """Obtiene las inscripciones de una sección.
+    Recibe: seccion (str) e inscripciones (list de list).
+    Retorna: sublista con las inscripciones de esa sección (list)."""
+    estudiantes = []
+    for ins in inscripciones:
+        if ins[2].upper() == seccion.upper():
+            estudiantes.append(ins)
+    return estudiantes
+
+
+def buscar_calificacion(calificaciones, id_estudiante, seccion):
+    """Busca la calificación de un estudiante en una sección.
+    Recibe: calificaciones (list de list), id_estudiante (str) y seccion (str).
+    Retorna: la posición en la lista o -1 si no existe (int)."""
+    posicion = -1
+    for i in range(len(calificaciones)):
+        if (calificaciones[i][0].upper() == id_estudiante.upper()
+                and calificaciones[i][2].upper() == seccion.upper()):
+            posicion = i
+            break
+    return posicion
+
+
+def validar_criterios(criterios):
+    """Verifica que existan criterios y que sus porcentajes sumen 100.
+    Recibe: criterios (list de list [nombre, porcentaje]).
+    Retorna: True si son válidos, False en caso contrario (bool)."""
+    if len(criterios) == 0:
+        return False
+
+    suma = 0.0  # acumulador
+    for criterio in criterios:
+        suma += criterio[1]
+
+    return abs(suma - 100.0) < 0.01
+
+
+# ---------------------------------------------------------------------------
+# Paso 3: Digitación de calificaciones
+# ---------------------------------------------------------------------------
+
+def digitar_calificaciones(criterios):
+    """Pide al docente la nota de cada criterio de evaluación (0 a 100).
+    Recibe: criterios (list de list [nombre, porcentaje]).
+    Retorna: lista de notas (list de float) en el mismo orden que criterios."""
+    notas = []
+    for criterio in criterios:
+        nota = leer_nota(f"  {criterio[0]} ({criterio[1]:g}%): ")
+        notas.append(nota)
+    return notas
+
+
+# ---------------------------------------------------------------------------
+# Paso 4: Motor de cálculo
+# ---------------------------------------------------------------------------
+
+def calcular_nota_final(notas, criterios):
+    """Multiplica cada nota por su porcentaje (Paso 1) y suma el total.
+    Recibe: notas (list de float) y criterios (list de list [nombre, porcentaje]).
+    Retorna: la nota final ponderada, con 2 decimales (float)."""
+    total = 0.0  # acumulador
+    for i in range(len(criterios)):
+        total += notas[i] * (criterios[i][1] / 100)
+    return round(total, 2)
+
+
+def determinar_estado_academico(nota_final):
+    """Asigna el estado académico según la nota final.
+    Recibe: nota_final (float).
+    Retorna: 'Aprobado', 'Completivo' o 'Reprobado' (str)."""
+    if nota_final >= NOTA_APROBADO:
+        estado = ESTADO_APROBADO
+    elif nota_final >= NOTA_COMPLETIVO:
+        estado = ESTADO_COMPLETIVO
+    else:
+        estado = ESTADO_REPROBADO
+    return estado
+
+
+# ---------------------------------------------------------------------------
+# Registro del resultado y submenú del docente
+# ---------------------------------------------------------------------------
+
+def registrar_calificacion(calificaciones, inscripcion, criterios):
+    """Digita las notas de un estudiante, ejecuta el motor de cálculo y guarda
+    (o reemplaza) su registro en la lista de calificaciones.
+    Recibe: calificaciones (list), inscripcion (list [id, nombre, seccion,
+    creditos]) y criterios (list de list).
+    Retorna: True si se guardó, False si el docente canceló (bool)."""
+    id_est = inscripcion[0]
+    nombre = inscripcion[1]
+    seccion = inscripcion[2]
+
+    pos = buscar_calificacion(calificaciones, id_est, seccion)
+    if pos != -1:
+        print(f"\n  {nombre} ya tiene calificaciones en esta sección "
+              f"({calificaciones[pos][4]:.2f} - {calificaciones[pos][5]}).")
+        print("  1. Reemplazar notas")
+        print("  2. Cancelar")
+        if leer_entero("Seleccione una opción: ", 1, 2) == 2:
+            return False
+
+    print(f"\nCalificaciones de {nombre} ({id_est}) en {seccion}")
+    print(f"(cada nota debe estar entre {NOTA_MINIMA:.0f} y {NOTA_MAXIMA:.0f})")
+    notas = digitar_calificaciones(criterios)
+
+    nota_final = calcular_nota_final(notas, criterios)
+    estado = determinar_estado_academico(nota_final)
+
+    print("\n  Detalle del cálculo:")
+    for i in range(len(criterios)):
+        aporte = notas[i] * (criterios[i][1] / 100)
+        print(f"    {criterios[i][0]}: {notas[i]:.1f} x {criterios[i][1]:g}% = {aporte:.2f}")
+    print(f"  NOTA FINAL: {nota_final:.2f}  |  ESTADO: {estado}")
+
+    registro = [id_est, nombre, seccion, notas, nota_final, estado]
+    if pos != -1:
+        calificaciones[pos] = registro
+    else:
+        calificaciones.append(registro)
+    return True
+
+
+def menu_estudiantes_seccion(seccion, inscripciones, criterios, calificaciones):
+    """Lista los estudiantes de una sección y permite calificar a uno.
+    Recibe: seccion (str), inscripciones, criterios y calificaciones (listas).
+    Retorna: cantidad de calificaciones guardadas en esta sección (int)."""
+    guardadas = 0  # contador
+    seguir = True  # bandera
+
+    while seguir:
+        estudiantes = obtener_estudiantes_seccion(seccion, inscripciones)
+        if len(estudiantes) == 0:
+            print(f"\n  No hay estudiantes inscritos en '{seccion}'.")
+            return guardadas
+
+        opciones = []
+        for est in estudiantes:
+            pos = buscar_calificacion(calificaciones, est[0], seccion)
+            if pos == -1:
+                detalle = "sin calificar"
+            else:
+                detalle = f"{calificaciones[pos][4]:.2f} - {calificaciones[pos][5]}"
+            opciones.append(f"{est[0]} - {est[1]} [{detalle}]")
+        opciones.append("Volver")
+
+        pos_est = elegir_de_lista(f"\nEstudiantes de {seccion}:", opciones)
+        if pos_est == len(estudiantes):
+            seguir = False
+        elif registrar_calificacion(calificaciones, estudiantes[pos_est], criterios):
+            guardadas += 1
+
+    return guardadas
+
+
+def menu_docente(id_docente, asignaciones, inscripciones, criterios, calificaciones):
+    """Submenú del docente: sus secciones -> estudiantes -> calificaciones.
+    Recibe: id_docente (str) del docente que inició sesión, asignaciones,
+    inscripciones, criterios (Paso 1) y calificaciones (listas compartidas).
+    Retorna: cantidad de calificaciones guardadas en la sesión (int)."""
+    guardadas = 0  # contador
+
+    if not validar_criterios(criterios):
+        print("\n  Error: los criterios de evaluación no están configurados "
+              "o sus porcentajes no suman 100. Revise la Configuración Inicial.")
+        return guardadas
+
+    seguir = True  # bandera
+    while seguir:
+        secciones = obtener_secciones_docente(id_docente, asignaciones)
+        print("\n--- MENÚ DEL DOCENTE ---")
+        if len(secciones) == 0:
+            print("  No tiene materias/secciones asignadas.")
+            return guardadas
+
+        opciones = []
+        for sec in secciones:
+            cantidad = len(obtener_estudiantes_seccion(sec, inscripciones))
+            opciones.append(f"{sec} ({cantidad} estudiantes)")
+        opciones.append("Salir / Volver")
+
+        pos = elegir_de_lista("Sus materias/secciones:", opciones)
+        if pos == len(secciones):
+            seguir = False
+        else:
+            guardadas += menu_estudiantes_seccion(
+                secciones[pos], inscripciones, criterios, calificaciones
+            )
+
+    return guardadas
+
+
+def main():
+    """Controlador del menú de pruebas independiente del módulo."""
+    asignaciones = [
+        ["DOC-01", "Ana Pérez", "Matemática | A"],
+        ["DOC-01", "Ana Pérez", "Física | B"],
+        ["DOC-02", "Luis Gómez", "Química | A"],
+    ]
+    inscripciones = [
+        ["EST-01", "Juan Díaz", "Matemática | A", 4.0],
+        ["EST-02", "María Rosa", "Matemática | A", 4.0],
+        ["EST-01", "Juan Díaz", "Física | B", 4.0],
+    ]
+    criterios = [["Parcial 1", 30], ["Parcial 2", 30], ["Examen final", 40]]
+    calificaciones = []
+
+    menu_docente("DOC-01", asignaciones, inscripciones, criterios, calificaciones)
+
+
+if __name__ == "__main__":
+    main()
