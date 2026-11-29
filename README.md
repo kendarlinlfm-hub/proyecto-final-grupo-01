@@ -23,7 +23,7 @@ Cómo funciona?: Las funciones reciben las listas de estudiantes y de notas que 
 <img width="928" height="554" alt="image" src="https://github.com/user-attachments/assets/227f9152-8130-4b16-94db-0818d04801d1" />
 
 
-integrante 3#
+integrante 3# Dariel Pichardo Tavera
 
 El módulo usuarios_inscripciones.py gestiona el registro de personas y la carga académica del sistema modificando listas compartidas por parámetro, sin usar variables globales. A través de registrar_usuario() da de alta estudiantes, docentes y padres validando contraseñas y evitando IDs o nombres de usuario repetidos; con asignar_profesor_materia() vincula un único docente a cada sección creada en admin_config.py; y con inscribir_estudiante() matricula alumnos controlando el límite de seis materias y evitando duplicados en la misma asignatura. Todo el flujo se opera desde un menú interactivo protegido contra errores de entrada que además permite retirar inscripciones, llevar el acumulado de créditos y listar el resumen general en consola.
 
