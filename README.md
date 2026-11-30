@@ -33,6 +33,14 @@ integrante 4# Welington Aracena
 El módulo notas_calculo.py se encarga de la evaluación académica y del motor automático de calificaciones, trabajando con los datos recibidos por parámetro sin utilizar variables globales. Por medio de menu_docente() despliega un submenú interactivo donde el profesor revisa sus materias asignadas y elige al alumno a evaluar; con digitar_calificaciones() solicita cada nota verificando que sean números válidos entre 0 y 100; mediante calcular_nota_final() pondera cada calificación según el porcentaje establecido en la configuración inicial para obtener el acumulado total; y con determinar_estado_academico() clasifica automáticamente al estudiante como "Aprobado", "Completivo" o "Reprobado", dejando el registro guardado y protegido frente a entradas erróneas para su consulta en consola.
 
 <img width="1279" height="528" alt="image" src="https://github.com/user-attachments/assets/8a2859e2-3073-46e4-a870-7fed7d4bb097" />
+---------------------------------------------------------------------------------------------------------------------------------
+---------------------------------------------------------------------------------------------------------------------------------
+
+Carlos Martínez
+
+El módulo main.py se encarga de la interfaz principal en consola, el control de acceso por roles y la gestión de estudiantes y usuarios, operando mediante llamadas directas al módulo datos y validando cada entrada del usuario antes de procesarla. Por medio de iniciar_sesion() gestiona la autenticación verificando usuario y contraseña en un máximo de tres intentos y comprobando la validez del rol; con las funciones pedir_texto(), pedir_edad(), pedir_correo() y pedir_telefono() solicita y filtra cada campo obligatorio u opcional protegiendo el sistema frente a entradas erróneas; mediante opcion_registrar(), opcion_listar(), opcion_buscar(), opcion_editar() y opcion_eliminar() ejecuta el CRUD completo de estudiantes según los permisos de cada perfil; y con _mostrar_menu_rol() y menu_principal() despliega los menús interactivos para administradores, docentes y usuarios de consulta, asegurando el guardado automático de los cambios al finalizar cada operación o al cerrar el programa. 
+
+Si tienes tu número de integrante (por ejemplo, Integrante 1#), o quieres que lo agregue a la documentación completa junto con los demás integrantes, pásame sus datos y lo unificamos todo.
 
 
 
