@@ -32,6 +32,7 @@ integrante 4# Welington Aracena
 
 El módulo notas_calculo.py se encarga de la evaluación académica y del motor automático de calificaciones, trabajando con los datos recibidos por parámetro sin utilizar variables globales. Por medio de menu_docente() despliega un submenú interactivo donde el profesor revisa sus materias asignadas y elige al alumno a evaluar; con digitar_calificaciones() solicita cada nota verificando que sean números válidos entre 0 y 100; mediante calcular_nota_final() pondera cada calificación según el porcentaje establecido en la configuración inicial para obtener el acumulado total; y con determinar_estado_academico() clasifica automáticamente al estudiante como "Aprobado", "Completivo" o "Reprobado", dejando el registro guardado y protegido frente a entradas erróneas para su consulta en consola.
 
+<img width="1279" height="528" alt="image" src="https://github.com/user-attachments/assets/8a2859e2-3073-46e4-a870-7fed7d4bb097" />
 
 
 
