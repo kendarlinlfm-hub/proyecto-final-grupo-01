@@ -1,0 +1,1228 @@
+Proyecto 1: Sistema de Control de Calificaciones en Python --
+
+"""
+sistema_gestion_academica.py - Proyecto Final Integrado (Versión Final).
+
+Integra todos los módulos del sistema:
+1. Configuración inicial del administrador (años, periodos, materias, secciones, reglas).
+2. Registro de usuarios (estudiantes, docentes, padres), asignación docente e inscripciones.
+3. Digitación de calificaciones y motor de cálculo ponderado.
+4. Reportes, estadísticas académicas, boletines (.txt) y actas finales (.csv).
+5. Control de acceso por roles (Admin, Docente, Estudiante, Padre).
+
+No utiliza variables globales de estado: todas las listas se reciben por
+parámetro y se modifican ahí mismo.
+"""
+
+# ===========================================================================
+# CONSTANTES DEL SISTEMA
+# ===========================================================================
+
+# Seguridad y acceso
+MAX_INTENTOS_LOGIN = 3
+MIN_LONGITUD_CLAVE = 6
+
+# Roles del sistema
+ROL_ADMIN = "ADMIN"
+ROL_ESTUDIANTE = "ESTUDIANTE"
+ROL_DOCENTE = "DOCENTE"
+ROL_PADRE = "PADRE"
+
+# Configuración académica (Paso 1)
+NOTA_MINIMA = 0.0
+NOTA_MAXIMA = 100
+NOTA_MINIMA_DEFECTO = 70
+NOTA_MINIMA_APROBACION = 70
+NOTA_COMPLETIVO = 50.0
+TOTAL_PORCENTAJE = 100
+MAX_CRITERIOS = 6
+MAX_PERIODOS_POR_ANIO = 4
+
+# Inscripciones (Paso 2)
+MAX_MATERIAS_ESTUDIANTE = 6
+CREDITOS_POR_MATERIA = 4.0
+
+# Estados académicos (Pasos 3, 4 y 5)
+ESTADO_APROBADO = "Aprobado"
+ESTADO_COMPLETIVO = "Completivo"
+ESTADO_REPROBADO = "Reprobado"
+
+
+# ===========================================================================
+# 1. FUNCIONES AUXILIARES Y VALIDACIONES GENERALES
+# ===========================================================================
+
+def leer_texto(mensaje):
+    """Pide un texto no vacío.
+    Recibe: mensaje (str) que se muestra al usuario.
+    Retorna: el texto sin espacios sobrantes (str)."""
+    while True:
+        texto = input(mensaje).strip()
+        if texto != "":
+            return texto
+        print("  Error: el campo no puede estar vacío.")
+
+
+def leer_entero(mensaje, minimo, maximo):
+    """Pide un número entero dentro de un rango, sin cerrarse con errores.
+    Recibe: mensaje (str), minimo (int) y maximo (int), ambos inclusive.
+    Retorna: el entero validado (int)."""
+    while True:
+        dato = input(mensaje).strip()
+        if not dato.isdigit():
+            print("  Error: escriba un número entero.")
+            continue
+        numero = int(dato)
+        if numero < minimo or numero > maximo:
+            print(f"  Error: el valor debe estar entre {minimo} y {maximo}.")
+        else:
+            return numero
+
+
+def leer_nota(mensaje):
+    """Pide una nota decimal y repite hasta que esté entre 0 y 100.
+    Recibe: mensaje (str) que se muestra al usuario.
+    Retorna: la nota validada (float)."""
+    while True:
+        dato = input(mensaje).strip().replace(",", ".")
+        try:
+            nota = float(dato)
+        except ValueError:
+            print("  Error: escriba un número (ej. 85 o 78.5).")
+            continue
+        if nota < NOTA_MINIMA or nota > NOTA_MAXIMA:
+            print(f"  Error: la nota debe estar entre {NOTA_MINIMA:.0f} y {NOTA_MAXIMA:.0f}.")
+        else:
+            return nota
+
+
+def buscar_elemento(lista, valor):
+    """Busca un texto en una lista sin distinguir mayúsculas/minúsculas.
+    Recibe: lista (list de str) y valor (str) a buscar.
+    Retorna: la posición del elemento o -1 si no existe (int)."""
+    posicion = -1
+    for i in range(len(lista)):
+        if lista[i].upper() == valor.upper():
+            posicion = i
+            break
+    return posicion
+
+
+def elegir_de_lista(titulo, opciones):
+    """Muestra una lista numerada y pide que el usuario elija una opción.
+    Recibe: titulo (str) y opciones (list de str, con al menos 1 elemento).
+    Retorna: la posición elegida en la lista (int, empieza en 0)."""
+    print(titulo)
+    for i in range(len(opciones)):
+        print(f"  {i + 1}. {opciones[i]}")
+    elegida = leer_entero("Seleccione una opción: ", 1, len(opciones))
+    return elegida - 1
+
+
+def nombre_seguro(texto):
+    """Cambia los caracteres que Windows no deja usar en el nombre de un
+    archivo (como | / : * ?) por guion bajo.
+    Recibe: texto (str), por ejemplo 'Matemática | A'.
+    Retorna: el texto listo para usar en un nombre de archivo (str)."""
+    texto = texto.strip().replace(" | ", "_")
+    resultado = ""
+    for caracter in texto:
+        if caracter.isalnum() or caracter == "-":
+            resultado += caracter
+        else:
+            resultado += "_"
+    return resultado
+
+
+# ===========================================================================
+# 2. CONFIGURACIÓN INICIAL - ADMINISTRADOR (PASO 1)
+# ===========================================================================
+
+def crear_anio_escolar(anios):
+    """Registra un año escolar con formato AAAA-AAAA (ej. 2026-2027).
+    Recibe: anios (list de str) con los años ya creados; se modifica aquí.
+    Retorna: True si se creó el año, False si no (formato inválido o repetido)."""
+    anio = leer_texto("Año escolar (formato AAAA-AAAA, ej. 2026-2027): ")
+    partes = anio.split("-")
+
+    formato_valido = len(partes) == 2
+    if formato_valido:
+        for parte in partes:
+            if len(parte) != 4 or not parte.isdigit():
+                formato_valido = False
+    if formato_valido and int(partes[1]) != int(partes[0]) + 1:
+        formato_valido = False
+
+    if not formato_valido:
+        print("  Error: use el formato AAAA-AAAA con años consecutivos.")
+        return False
+    if buscar_elemento(anios, anio) != -1:
+        print("  Error: ese año escolar ya existe.")
+        return False
+
+    anios.append(anio)
+    print(f"  Año escolar {anio} creado correctamente.")
+    return True
+
+
+def crear_periodo_y_materias(anios, periodos, materias):
+    """Crea periodos para un año escolar y registra materias.
+    Recibe: anios (list de str), periodos (list de str) y materias (list de str).
+    Retorna: la cantidad de elementos nuevos agregados (int)."""
+    if len(anios) == 0:
+        print("  Primero debe crear al menos un año escolar.")
+        return 0
+
+    agregados = 0  # contador
+
+    pos_anio = elegir_de_lista("Años escolares disponibles:", anios)
+    anio = anios[pos_anio]
+
+    cantidad = leer_entero(
+        f"¿Cuántos periodos desea crear para {anio}? (1-{MAX_PERIODOS_POR_ANIO}): ",
+        1, MAX_PERIODOS_POR_ANIO
+    )
+    for numero in range(1, cantidad + 1):
+        periodo = f"{anio} | Periodo {numero}"
+        if buscar_elemento(periodos, periodo) == -1:
+            periodos.append(periodo)
+            agregados += 1
+            print(f"  Creado: {periodo}")
+        else:
+            print(f"  Ya existía: {periodo}")
+
+    print("\nRegistro de materias (escriba 0 para terminar).")
+    seguir = True  # bandera
+    while seguir:
+        nombre = leer_texto("Nombre de la materia (0 para terminar): ")
+        if nombre == "0":
+            seguir = False
+        elif buscar_elemento(materias, nombre) != -1:
+            print("  Error: esa materia ya existe.")
+        else:
+            materias.append(nombre.title())
+            agregados += 1
+            print(f"  Materia '{nombre.title()}' registrada.")
+
+    return agregados
+
+
+def crear_secciones(materias, secciones):
+    """Crea secciones (A, B, 1, 2...) para una materia existente.
+    Recibe: materias (list de str) y secciones (list de str).
+    Retorna: la cantidad de secciones creadas (int)."""
+    if len(materias) == 0:
+        print("  Primero debe registrar al menos una materia.")
+        return 0
+
+    pos = elegir_de_lista("Materias disponibles:", materias)
+    materia = materias[pos]
+    creadas = 0  # contador
+
+    while True:
+        codigo = leer_texto("Código de sección (ej. A, B, 01; 0 para terminar): ").upper()
+        if codigo == "0":
+            break
+        if not codigo.isalnum():
+            print("  Error: use solo letras y números.")
+            continue
+        etiqueta = f"{materia} | {codigo}"
+        if buscar_elemento(secciones, etiqueta) != -1:
+            print("  Error: esa sección ya existe para la materia.")
+        else:
+            secciones.append(etiqueta)
+            creadas += 1
+            print(f"  Sección creada: {etiqueta}")
+
+    return creadas
+
+
+def configurar_reglas_evaluacion(criterios, porcentajes):
+    """Pide los criterios de evaluación con su porcentaje sumando 100%,
+    y luego la nota mínima de aprobación.
+    Recibe: criterios (list de str) y porcentajes (list de int).
+    Retorna: la nota mínima de aprobación (int)."""
+    print("\n=== Reglas de evaluación ===")
+    print(f"Los porcentajes de todos los criterios deben sumar {TOTAL_PORCENTAJE}%.")
+
+    while True:
+        nuevos_criterios = []
+        nuevos_porcentajes = []
+        acumulado = 0  # acumulador
+
+        cantidad = leer_entero(
+            f"¿Cuántos criterios de evaluación? (1-{MAX_CRITERIOS}): ",
+            1, MAX_CRITERIOS
+        )
+
+        for i in range(cantidad):
+            nombre = leer_texto(f"  Criterio {i + 1} (ej. Examen, Tareas): ").title()
+            while buscar_elemento(nuevos_criterios, nombre) != -1:
+                print("  Error: ese criterio ya fue ingresado.")
+                nombre = leer_texto(f"  Criterio {i + 1}: ").title()
+            porcentaje = leer_entero(
+                f"  Porcentaje de {nombre} (1-{TOTAL_PORCENTAJE}): ",
+                1, TOTAL_PORCENTAJE
+            )
+            nuevos_criterios.append(nombre)
+            nuevos_porcentajes.append(porcentaje)
+            acumulado += porcentaje
+
+        if acumulado == TOTAL_PORCENTAJE:
+            break
+        print(f"  Error: los porcentajes suman {acumulado}%, deben sumar "
+              f"{TOTAL_PORCENTAJE}%. Intente de nuevo.\n")
+
+    criterios.clear()
+    porcentajes.clear()
+    for i in range(len(nuevos_criterios)):
+        criterios.append(nuevos_criterios[i])
+        porcentajes.append(nuevos_porcentajes[i])
+
+    nota_minima = leer_entero(
+        f"Nota mínima de aprobación (0-{NOTA_MAXIMA}, ej. {NOTA_MINIMA_DEFECTO}): ",
+        0, NOTA_MAXIMA
+    )
+    print("  Reglas de evaluación guardadas.")
+    return nota_minima
+
+
+def listar_configuracion(anios, periodos, materias, secciones,
+                         criterios, porcentajes, nota_minima):
+    """Muestra en consola toda la configuración inicial registrada.
+    Recibe: listas de configuración y nota_minima (int).
+    Retorna: nada (solo imprime)."""
+    def imprimir_bloque(titulo, elementos):
+        print(f"\n{titulo} ({len(elementos)})")
+        if len(elementos) == 0:
+            print("  (sin registros)")
+        for i in range(len(elementos)):
+            print(f"  {i + 1}. {elementos[i]}")
+
+    print("\n" + "=" * 40)
+    print("   CONFIGURACIÓN ACTUAL DEL SISTEMA")
+    print("=" * 40)
+    imprimir_bloque("Años escolares", anios)
+    imprimir_bloque("Periodos", periodos)
+    imprimir_bloque("Materias", materias)
+    imprimir_bloque("Secciones", secciones)
+
+    print("\nReglas de evaluación")
+    if len(criterios) == 0:
+        print("  (sin configurar)")
+    else:
+        total = 0  # acumulador
+        for i in range(len(criterios)):
+            print(f"  {criterios[i]:<15} {porcentajes[i]:>3}%")
+            total += porcentajes[i]
+        print(f"  {'TOTAL':<15} {total:>3}%")
+        print(f"  Nota mínima de aprobación: {nota_minima}")
+    print("=" * 40)
+
+
+def menu_configuracion_inicial(anios, periodos, materias, secciones,
+                               criterios, porcentajes, nota_minima):
+    """Submenú de configuración inicial. Se repite hasta elegir volver.
+    Recibe: las listas de configuración y nota_minima (int).
+    Retorna: la nota mínima de aprobación actualizada (int)."""
+    while True:
+        print("\n--- CONFIGURACIÓN INICIAL (ADMINISTRADOR) ---")
+        print("1. Crear año escolar")
+        print("2. Crear periodos y materias")
+        print("3. Crear secciones")
+        print("4. Configurar reglas de evaluación")
+        print("5. Ver configuración actual")
+        print("6. Volver al menú principal")
+        opcion = leer_entero("Seleccione una opción: ", 1, 6)
+
+        if opcion == 1:
+            crear_anio_escolar(anios)
+        elif opcion == 2:
+            crear_periodo_y_materias(anios, periodos, materias)
+        elif opcion == 3:
+            crear_secciones(materias, secciones)
+        elif opcion == 4:
+            nota_minima = configurar_reglas_evaluacion(criterios, porcentajes)
+        elif opcion == 5:
+            listar_configuracion(anios, periodos, materias, secciones,
+                                 criterios, porcentajes, nota_minima)
+        else:
+            break
+
+    return nota_minima
+
+
+# ===========================================================================
+# 3. USUARIOS, ASIGNACIÓN DOCENTE E INSCRIPCIONES (PASO 2)
+# ===========================================================================
+
+def validar_clave(clave):
+    """Valida longitud mínima, ausencia de espacios y al menos un dígito
+    recorriendo la cadena carácter por carácter.
+    Recibe: clave (str).
+    Retorna: True si es válida, False en caso contrario (bool)."""
+    if len(clave) < MIN_LONGITUD_CLAVE:
+        return False
+
+    contador_digitos = 0
+    tiene_espacios = False  # bandera
+
+    for caracter in clave:
+        if caracter == " ":
+            tiene_espacios = True
+            break
+        if caracter.isdigit():
+            contador_digitos += 1
+
+    return (not tiene_espacios) and (contador_digitos >= 1)
+
+
+def buscar_usuario_por_id(usuarios, id_buscado):
+    """Busca un usuario por su ID institucional.
+    Recibe: usuarios (list de list) e id_buscado (str).
+    Retorna: la posición en la lista o -1 si no existe (int)."""
+    posicion = -1
+    for i in range(len(usuarios)):
+        if usuarios[i][0].upper() == id_buscado.upper():
+            posicion = i
+            break
+    return posicion
+
+
+def filtrar_usuarios_por_rol(usuarios, rol_objetivo):
+    """Filtra los usuarios registrados según su rol.
+    Recibe: usuarios (list de list) y rol_objetivo (str).
+    Retorna: sublista con los usuarios que coinciden con el rol (list)."""
+    filtrados = []
+    for usuario in usuarios:
+        if usuario[2] == rol_objetivo:
+            filtrados.append(usuario)
+    return filtrados
+
+
+def registrar_usuario(usuarios):
+    """Registra estudiantes, docentes o padres con sus credenciales evitando
+    IDs o nombres de usuario duplicados.
+    Recibe: usuarios (list de list con formato [id, nombre, rol, user, clave]).
+    Retorna: True si se registró correctamente, False si hubo error (bool)."""
+    print("\n--- REGISTRO DE USUARIO ---")
+    id_usuario = leer_texto("ID institucional (ej. EST-01, DOC-01, PAD-01): ").upper()
+
+    if buscar_usuario_por_id(usuarios, id_usuario) != -1:
+        print("  Error: ese ID institucional ya está registrado.")
+        return False
+
+    nombre_crudo = leer_texto("Nombre y apellido: ")
+    partes_nombre = nombre_crudo.split()
+    if len(partes_nombre) < 2:
+        print("  Error: ingrese al menos un nombre y un apellido.")
+        return False
+    nombre_completo = " ".join(partes_nombre).title()
+
+    roles_disponibles = [ROL_ESTUDIANTE, ROL_DOCENTE, ROL_PADRE]
+    pos_rol = elegir_de_lista("Seleccione el rol del usuario:", roles_disponibles)
+    rol_elegido = roles_disponibles[pos_rol]
+
+    credencial_user = leer_texto("Nombre de usuario (sin espacios, mín. 4 caracteres): ")
+    if len(credencial_user) < 4 or " " in credencial_user:
+        print("  Error: el nombre de usuario debe tener al menos 4 caracteres y sin espacios.")
+        return False
+
+    user_duplicado = False  # bandera
+    for u in usuarios:
+        if u[3].upper() == credencial_user.upper():
+            user_duplicado = True
+            break
+
+    if user_duplicado:
+        print("  Error: ese nombre de usuario ya está en uso.")
+        return False
+
+    clave = leer_texto(
+        f"Contraseña (mín. {MIN_LONGITUD_CLAVE} caracteres y al menos 1 número): "
+    )
+    if not validar_clave(clave):
+        print("  Error: la contraseña no cumple los requisitos de seguridad.")
+        return False
+
+    usuarios.append([id_usuario, nombre_completo, rol_elegido, credencial_user, clave])
+    print(f"  Usuario '{nombre_completo}' ({rol_elegido}) registrado correctamente.")
+    return True
+
+
+def asignar_profesor_materia(usuarios, secciones, asignaciones):
+    """Asigna un docente registrado a una sección ('Materia | Sección'),
+    evitando asignar más de un docente a la misma sección.
+    Recibe: usuarios (list), secciones (list de str) y asignaciones (list de list).
+    Retorna: True si se realizó la asignación, False en caso contrario (bool)."""
+    print("\n--- ASIGNACIÓN DE DOCENTE A MATERIA/SECCIÓN ---")
+
+    if len(secciones) == 0:
+        print("  No hay secciones disponibles. Deben crearse en Configuración Inicial.")
+        return False
+
+    docentes = filtrar_usuarios_por_rol(usuarios, ROL_DOCENTE)
+    if len(docentes) == 0:
+        print("  No hay docentes registrados. Registre un docente primero.")
+        return False
+
+    opciones_docentes = []
+    for doc in docentes:
+        opciones_docentes.append(f"{doc[0]} - {doc[1]}")
+    pos_doc = elegir_de_lista("Docentes disponibles:", opciones_docentes)
+    docente_elegido = docentes[pos_doc]
+
+    pos_sec = elegir_de_lista("Secciones disponibles:", secciones)
+    seccion_elegida = secciones[pos_sec]
+
+    ya_asignada = False  # bandera
+    for asig in asignaciones:
+        if asig[2].upper() == seccion_elegida.upper():
+            ya_asignada = True
+            break
+
+    if ya_asignada:
+        print(f"  Error: '{seccion_elegida}' ya tiene un docente asignado.")
+        return False
+
+    asignaciones.append([docente_elegido[0], docente_elegido[1], seccion_elegida])
+    print(f"  Asignación exitosa: Prof. {docente_elegido[1]} -> {seccion_elegida}.")
+    return True
+
+
+def inscribir_estudiante(usuarios, asignaciones, inscripciones):
+    """Inscribe a un estudiante en una sección con docente asignado,
+    evitando inscripciones duplicadas en la misma materia.
+    Recibe: usuarios (list), asignaciones (list) e inscripciones (list de list).
+    Retorna: los créditos inscritos (float) o 0.0 si no se completó."""
+    print("\n--- INSCRIPCIÓN DE ESTUDIANTE ---")
+
+    if len(asignaciones) == 0:
+        print("  No hay secciones con docente asignado disponibles para inscripción.")
+        return 0.0
+
+    estudiantes = filtrar_usuarios_por_rol(usuarios, ROL_ESTUDIANTE)
+    if len(estudiantes) == 0:
+        print("  No hay estudiantes registrados. Registre un estudiante primero.")
+        return 0.0
+
+    opciones_est = []
+    for est in estudiantes:
+        opciones_est.append(f"{est[0]} - {est[1]}")
+    pos_est = elegir_de_lista("Estudiantes disponibles:", opciones_est)
+    estudiante_elegido = estudiantes[pos_est]
+    id_est = estudiante_elegido[0]
+
+    materias_actuales = 0  # contador
+    for ins in inscripciones:
+        if ins[0] == id_est:
+            materias_actuales += 1
+
+    if materias_actuales >= MAX_MATERIAS_ESTUDIANTE:
+        print(f"  Error: el estudiante alcanzó el máximo de {MAX_MATERIAS_ESTUDIANTE} materias.")
+        return 0.0
+
+    opciones_oferta = []
+    for asig in asignaciones:
+        opciones_oferta.append(f"{asig[2]} (Prof. {asig[1]})")
+    pos_oferta = elegir_de_lista("Oferta académica (Secciones con docente):", opciones_oferta)
+    seccion_elegida = asignaciones[pos_oferta][2]
+
+    materia_nueva = seccion_elegida.split("|")[0].strip().upper()
+
+    duplicado = False  # bandera
+    for ins in inscripciones:
+        if ins[0] == id_est:
+            materia_inscrita = ins[2].split("|")[0].strip().upper()
+            if materia_inscrita == materia_nueva:
+                duplicado = True
+                break
+
+    if duplicado:
+        print(f"  Error: el estudiante ya está inscrito en la materia '{materia_nueva.title()}'.")
+        return 0.0
+
+    inscripciones.append([id_est, estudiante_elegido[1], seccion_elegida, CREDITOS_POR_MATERIA])
+    print(f"  Inscripción completada: {estudiante_elegido[1]} -> {seccion_elegida}.")
+    return CREDITOS_POR_MATERIA
+
+
+def retirar_inscripcion(inscripciones):
+    """Elimina una inscripción existente de un estudiante.
+    Recibe: inscripciones (list de list).
+    Retorna: los créditos liberados (float) o 0.0 si no se retiró nada."""
+    print("\n--- RETIRAR INSCRIPCIÓN DE ESTUDIANTE ---")
+    if len(inscripciones) == 0:
+        print("  No hay inscripciones registradas.")
+        return 0.0
+
+    opciones = []
+    for ins in inscripciones:
+        opciones.append(f"{ins[1]} ({ins[0]}) -> {ins[2]}")
+    pos = elegir_de_lista("Seleccione la inscripción a retirar:", opciones)
+
+    eliminada = inscripciones.pop(pos)
+    print(f"  Retiro exitoso: {eliminada[1]} de {eliminada[2]}.")
+    return eliminada[3]
+
+
+def listar_registros_academicos(usuarios, asignaciones, inscripciones, total_creditos):
+    """Muestra en consola los usuarios, asignaciones docentes e inscripciones.
+    Recibe: usuarios, asignaciones, inscripciones y total_creditos (float).
+    Retorna: nada (solo imprime)."""
+    print("\n" + "=" * 44)
+    print("   REGISTROS DE USUARIOS E INSCRIPCIONES")
+    print("=" * 44)
+
+    print(f"\nUsuarios registrados ({len(usuarios)})")
+    if len(usuarios) == 0:
+        print("  (sin registros)")
+    for i in range(len(usuarios)):
+        u = usuarios[i]
+        print(f"  {i + 1}. [{u[2]}] {u[0]} - {u[1]} (user: {u[3]})")
+
+    print(f"\nAsignaciones docentes ({len(asignaciones)})")
+    if len(asignaciones) == 0:
+        print("  (sin registros)")
+    for i in range(len(asignaciones)):
+        a = asignaciones[i]
+        print(f"  {i + 1}. {a[2]} -> Prof. {a[1]} ({a[0]})")
+
+    print(f"\nInscripciones activas ({len(inscripciones)})")
+    if len(inscripciones) == 0:
+        print("  (sin registros)")
+    for i in range(len(inscripciones)):
+        ins = inscripciones[i]
+        print(f"  {i + 1}. {ins[1]} ({ins[0]}) -> {ins[2]} [{ins[3]:.1f} créd.]")
+
+    print(f"\nTotal acumulado de créditos inscritos: {total_creditos:.1f}")
+    print("=" * 44)
+
+
+def menu_usuarios_inscripciones(usuarios, secciones, asignaciones, inscripciones, total_creditos):
+    """Submenú de gestión de usuarios e inscripciones.
+    Recibe: las listas compartidas del sistema y total_creditos (float).
+    Retorna: total_creditos actualizado (float)."""
+    seguir = True  # bandera
+
+    while seguir:
+        print("\n--- GESTIÓN DE USUARIOS E INSCRIPCIONES ---")
+        print("1. Registrar usuario (Estudiante / Docente / Padre)")
+        print("2. Asignar profesor a materia/sección")
+        print("3. Inscribir estudiante en sección")
+        print("4. Retirar inscripción de estudiante")
+        print("5. Ver usuarios, asignaciones e inscripciones")
+        print("6. Volver al menú principal")
+        opcion = leer_entero("Seleccione una opción: ", 1, 6)
+
+        if opcion == 1:
+            registrar_usuario(usuarios)
+        elif opcion == 2:
+            asignar_profesor_materia(usuarios, secciones, asignaciones)
+        elif opcion == 3:
+            creditos = inscribir_estudiante(usuarios, asignaciones, inscripciones)
+            if creditos > 0.0:
+                total_creditos += creditos
+        elif opcion == 4:
+            creditos_retirados = retirar_inscripcion(inscripciones)
+            if creditos_retirados > 0.0:
+                total_creditos -= creditos_retirados
+        elif opcion == 5:
+            listar_registros_academicos(usuarios, asignaciones, inscripciones, total_creditos)
+        else:
+            seguir = False
+
+    return total_creditos
+
+
+# ===========================================================================
+# 4. CALIFICACIONES Y MOTOR DE CÁLCULO - DOCENTES (PASOS 3 Y 4)
+# ===========================================================================
+
+def obtener_secciones_docente(id_docente, asignaciones):
+    """Obtiene las secciones asignadas a un docente.
+    Recibe: id_docente (str) y asignaciones (list de list).
+    Retorna: lista de secciones (list de str)."""
+    secciones = []
+    for asig in asignaciones:
+        if asig[0].upper() == id_docente.upper():
+            secciones.append(asig[2])
+    return secciones
+
+
+def obtener_estudiantes_seccion(seccion, inscripciones):
+    """Obtiene las inscripciones de una sección.
+    Recibe: seccion (str) e inscripciones (list de list).
+    Retorna: sublista con las inscripciones de esa sección (list)."""
+    estudiantes = []
+    for ins in inscripciones:
+        if ins[2].upper() == seccion.upper():
+            estudiantes.append(ins)
+    return estudiantes
+
+
+def buscar_calificacion(calificaciones, id_estudiante, seccion):
+    """Busca la calificación de un estudiante en una sección.
+    Recibe: calificaciones (list de list), id_estudiante (str) y seccion (str).
+    Retorna: la posición en la lista o -1 si no existe (int)."""
+    posicion = -1
+    for i in range(len(calificaciones)):
+        if (calificaciones[i][0].upper() == id_estudiante.upper()
+                and calificaciones[i][2].upper() == seccion.upper()):
+            posicion = i
+            break
+    return posicion
+
+
+def validar_criterios(criterios, porcentajes):
+    """Verifica que existan criterios y que sus porcentajes sumen 100.
+    Recibe: criterios (list de str) y porcentajes (list de int).
+    Retorna: True si son válidos, False en caso contrario (bool)."""
+    if len(criterios) == 0 or len(criterios) != len(porcentajes):
+        return False
+
+    suma = 0  # acumulador
+    for porcentaje in porcentajes:
+        suma += porcentaje
+
+    return suma == TOTAL_PORCENTAJE
+
+
+def digitar_calificaciones(criterios, porcentajes):
+    """Pide al docente la nota de cada criterio de evaluación (0 a 100).
+    Recibe: criterios (list de str) y porcentajes (list de int).
+    Retorna: lista de notas (list de float) en el mismo orden que criterios."""
+    notas = []
+    for i in range(len(criterios)):
+        nota = leer_nota(f"  {criterios[i]} ({porcentajes[i]}%): ")
+        notas.append(nota)
+    return notas
+
+
+def calcular_nota_final(notas, porcentajes):
+    """Multiplica cada nota por su porcentaje (Paso 1) y suma el total.
+    Recibe: notas (list de float) y porcentajes (list de int).
+    Retorna: la nota final ponderada, con 2 decimales (float)."""
+    total = 0.0  # acumulador
+    for i in range(len(porcentajes)):
+        total += notas[i] * (porcentajes[i] / 100)
+    return round(total, 2)
+
+
+def determinar_estado_academico(nota_final, nota_minima):
+    """Asigna el estado académico según la nota final y la nota mínima del sistema.
+    Recibe: nota_final (float) y nota_minima (int).
+    Retorna: 'Aprobado', 'Completivo' o 'Reprobado' (str)."""
+    if nota_final >= nota_minima:
+        estado = ESTADO_APROBADO
+    elif nota_final >= NOTA_COMPLETIVO:
+        estado = ESTADO_COMPLETIVO
+    else:
+        estado = ESTADO_REPROBADO
+    return estado
+
+
+def registrar_calificacion(calificaciones, inscripcion, criterios, porcentajes, nota_minima):
+    """Digita las notas de un estudiante, ejecuta el motor de cálculo y guarda
+    o reemplaza su registro en la lista de calificaciones.
+    Recibe: calificaciones, inscripcion, criterios, porcentajes y nota_minima.
+    Retorna: True si se guardó, False si el docente canceló (bool)."""
+    id_est = inscripcion[0]
+    nombre = inscripcion[1]
+    seccion = inscripcion[2]
+
+    pos = buscar_calificacion(calificaciones, id_est, seccion)
+    if pos != -1:
+        print(f"\n  {nombre} ya tiene calificaciones en esta sección "
+              f"({calificaciones[pos][4]:.2f} - {calificaciones[pos][5]}).")
+        print("  1. Reemplazar notas")
+        print("  2. Cancelar")
+        if leer_entero("Seleccione una opción: ", 1, 2) == 2:
+            return False
+
+    print(f"\nCalificaciones de {nombre} ({id_est}) en {seccion}")
+    print(f"(cada nota debe estar entre {NOTA_MINIMA:.0f} y {NOTA_MAXIMA:.0f})")
+    notas = digitar_calificaciones(criterios, porcentajes)
+
+    nota_final = calcular_nota_final(notas, porcentajes)
+    estado = determinar_estado_academico(nota_final, nota_minima)
+
+    print("\n  Detalle del cálculo:")
+    for i in range(len(criterios)):
+        aporte = notas[i] * (porcentajes[i] / 100)
+        print(f"    {criterios[i]}: {notas[i]:.1f} x {porcentajes[i]}% = {aporte:.2f}")
+    print(f"  NOTA FINAL: {nota_final:.2f}  |  ESTADO: {estado}")
+
+    registro = [id_est, nombre, seccion, notas, nota_final, estado]
+    if pos != -1:
+        calificaciones[pos] = registro
+    else:
+        calificaciones.append(registro)
+    return True
+
+
+def menu_estudiantes_seccion(seccion, inscripciones, criterios, porcentajes,
+                             nota_minima, calificaciones):
+    """Lista los estudiantes de una sección y permite calificar a uno.
+    Recibe: seccion, inscripciones, criterios, porcentajes, nota_minima y calificaciones.
+    Retorna: cantidad de calificaciones guardadas en esta sección (int)."""
+    guardadas = 0  # contador
+    seguir = True  # bandera
+
+    while seguir:
+        estudiantes = obtener_estudiantes_seccion(seccion, inscripciones)
+        if len(estudiantes) == 0:
+            print(f"\n  No hay estudiantes inscritos en '{seccion}'.")
+            return guardadas
+
+        opciones = []
+        for est in estudiantes:
+            pos = buscar_calificacion(calificaciones, est[0], seccion)
+            if pos == -1:
+                detalle = "sin calificar"
+            else:
+                detalle = f"{calificaciones[pos][4]:.2f} - {calificaciones[pos][5]}"
+            opciones.append(f"{est[0]} - {est[1]} [{detalle}]")
+        opciones.append("Volver")
+
+        pos_est = elegir_de_lista(f"\nEstudiantes de {seccion}:", opciones)
+        if pos_est == len(estudiantes):
+            seguir = False
+        elif registrar_calificacion(
+            calificaciones, estudiantes[pos_est], criterios, porcentajes, nota_minima
+        ):
+            guardadas += 1
+
+    return guardadas
+
+
+def menu_docente(id_docente, asignaciones, inscripciones, criterios,
+                 porcentajes, nota_minima, calificaciones):
+    """Submenú del docente: sus secciones -> estudiantes -> calificaciones.
+    Recibe: id_docente, asignaciones, inscripciones, criterios, porcentajes,
+    nota_minima y calificaciones.
+    Retorna: cantidad de calificaciones guardadas en la sesión (int)."""
+    guardadas = 0  # contador
+
+    if not validar_criterios(criterios, porcentajes):
+        print("\n  Error: los criterios de evaluación no están configurados "
+              "o sus porcentajes no suman 100. Revise la Configuración Inicial.")
+        return guardadas
+
+    seguir = True  # bandera
+    while seguir:
+        secciones = obtener_secciones_docente(id_docente, asignaciones)
+        print("\n--- MENÚ DEL DOCENTE ---")
+        if len(secciones) == 0:
+            print("  No tiene materias/secciones asignadas.")
+            return guardadas
+
+        opciones = []
+        for sec in secciones:
+            cantidad = len(obtener_estudiantes_seccion(sec, inscripciones))
+            opciones.append(f"{sec} ({cantidad} estudiantes)")
+        opciones.append("Volver al menú principal")
+
+        pos = elegir_de_lista("Sus materias/secciones:", opciones)
+        if pos == len(secciones):
+            seguir = False
+        else:
+            guardadas += menu_estudiantes_seccion(
+                secciones[pos], inscripciones, criterios, porcentajes,
+                nota_minima, calificaciones
+            )
+
+    return guardadas
+
+
+# ===========================================================================
+# 5. REPORTES, BOLETINES (.TXT), ACTAS (.CSV) Y ESTADÍSTICAS (PASO 5)
+# ===========================================================================
+
+def obtener_calificaciones_estudiante(id_estudiante, calificaciones):
+    """Busca todas las calificaciones de un estudiante.
+    Recibe: id_estudiante (str) y calificaciones (list de list).
+    Retorna: sublista con las calificaciones de ese estudiante (list)."""
+    propias = []
+    for cal in calificaciones:
+        if cal[0].upper() == id_estudiante.upper():
+            propias.append(cal)
+    return propias
+
+
+def obtener_calificaciones_seccion(seccion, calificaciones):
+    """Busca todas las calificaciones de una sección.
+    Recibe: seccion (str) y calificaciones (list de list).
+    Retorna: sublista con las calificaciones de esa sección (list)."""
+    de_seccion = []
+    for cal in calificaciones:
+        if cal[2].upper() == seccion.upper():
+            de_seccion.append(cal)
+    return de_seccion
+
+
+def calcular_promedio(notas_estudiante):
+    """Calcula el promedio de las notas de un estudiante.
+    Recibe: notas_estudiante (list de float) con las notas del alumno.
+    Retorna: el promedio calculado (float) o 0.0 si no tiene notas."""
+    if len(notas_estudiante) == 0:
+        return 0.0
+
+    suma = 0.0  # acumulador
+    for nota in notas_estudiante:
+        suma = suma + nota
+    return suma / len(notas_estudiante)
+
+
+def armar_lineas_notas(propias):
+    """Arma las líneas de la tabla de notas de un estudiante.
+    Recibe: propias (list de list), las calificaciones de un solo estudiante.
+    Retorna: lista de str con las líneas de la tabla."""
+    lineas = []
+    lineas.append(f"{'Sección':<24}{'Nota':>8}  Estado")
+    lineas.append("-" * 46)
+
+    suma = 0.0  # acumulador
+    for cal in propias:
+        lineas.append(f"{cal[2]:<24}{cal[4]:>8.2f}  {cal[5]}")
+        suma += cal[4]
+
+    lineas.append("-" * 46)
+    lineas.append(f"{'Promedio':<24}{suma / len(propias):>8.2f}")
+    return lineas
+
+
+def ver_notas_estudiante(id_estudiante, calificaciones):
+    """Muestra en consola la tabla de notas de un estudiante.
+    Recibe: id_estudiante (str) y calificaciones (list de list).
+    Retorna: True si tiene calificaciones, False si no (bool)."""
+    propias = obtener_calificaciones_estudiante(id_estudiante, calificaciones)
+    if len(propias) == 0:
+        print("  No hay calificaciones registradas para ese estudiante.")
+        return False
+
+    print(f"\nNotas de {propias[0][1]} ({propias[0][0]})")
+    for linea in armar_lineas_notas(propias):
+        print(linea)
+    return True
+
+
+def generar_boletin_txt(id_estudiante, calificaciones, criterios, porcentajes):
+    """Guarda el boletín de un estudiante en un archivo .txt
+    (boletin_ID.txt), con la tabla de notas y el detalle por evaluación.
+    Recibe: id_estudiante (str), calificaciones (list de list),
+    criterios (list de str) y porcentajes (list de int).
+    Retorna: el nombre del archivo creado (str), o "" si no se pudo."""
+    propias = obtener_calificaciones_estudiante(id_estudiante, calificaciones)
+    if len(propias) == 0:
+        print("  No hay calificaciones registradas para ese estudiante.")
+        return ""
+
+    lineas = [
+        "BOLETÍN DE NOTAS",
+        "=" * 46,
+        f"Matrícula:  {propias[0][0]}",
+        f"Estudiante: {propias[0][1]}",
+        "",
+    ]
+    lineas = lineas + armar_lineas_notas(propias)
+
+    lineas.append("")
+    lineas.append("Detalle por evaluación")
+    for cal in propias:
+        lineas.append(f"  {cal[2]}")
+        for i in range(len(criterios)):
+            if i < len(cal[3]) and i < len(porcentajes):
+                lineas.append(f"    {criterios[i]} ({porcentajes[i]}%): {cal[3][i]:.1f}")
+
+    archivo = f"boletin_{nombre_seguro(propias[0][0])}.txt"
+    try:
+        with open(archivo, "w", encoding="utf-8") as f:
+            for linea in lineas:
+                f.write(linea + "\n")
+    except OSError:
+        print("  Error: no se pudo guardar el archivo.")
+        return ""
+
+    print(f"  Boletín guardado: {archivo}")
+    return archivo
+
+
+def generar_acta_final_csv(seccion, calificaciones):
+    """Guarda el acta final de una sección en un archivo .csv
+    (acta_SECCION.csv), con una fila por estudiante.
+    Recibe: seccion (str) y calificaciones (list de list).
+    Retorna: el nombre del archivo creado (str), o "" si no se pudo."""
+    de_seccion = obtener_calificaciones_seccion(seccion, calificaciones)
+    if len(de_seccion) == 0:
+        print("  No hay calificaciones para esa sección.")
+        return ""
+
+    archivo = f"acta_{nombre_seguro(seccion)}.csv"
+    try:
+        # utf-8-sig para que Excel muestre bien las tildes
+        with open(archivo, "w", encoding="utf-8-sig") as f:
+            f.write("Matrícula,Nombre,Nota final,Estado\n")
+            for cal in de_seccion:
+                f.write(f"{cal[0]},{cal[1]},{cal[4]:.2f},{cal[5]}\n")
+    except OSError:
+        print("  Error: no se pudo guardar el archivo.")
+        return ""
+
+    print(f"  Acta final guardada: {archivo}")
+    return archivo
+
+
+def mostrar_estadisticas_curso(seccion, calificaciones):
+    """Muestra las estadísticas de una sección: promedio del curso,
+    aprobados, completivos, reprobados, nota más alta y nota más baja.
+    Recibe: seccion (str) y calificaciones (list de list).
+    Retorna: True si hay calificaciones en la sección, False si no (bool)."""
+    de_seccion = obtener_calificaciones_seccion(seccion, calificaciones)
+    if len(de_seccion) == 0:
+        print("  No hay calificaciones para esa sección.")
+        return False
+
+    suma = 0.0       # acumulador
+    aprobados = 0    # contadores
+    completivos = 0
+    reprobados = 0
+    mayor = de_seccion[0]
+    menor = de_seccion[0]
+
+    for cal in de_seccion:
+        suma += cal[4]
+        if cal[5] == ESTADO_APROBADO:
+            aprobados += 1
+        elif cal[5] == ESTADO_COMPLETIVO:
+            completivos += 1
+        else:
+            reprobados += 1
+        if cal[4] > mayor[4]:
+            mayor = cal
+        if cal[4] < menor[4]:
+            menor = cal
+
+    total = len(de_seccion)
+    print(f"\nEstadísticas de {seccion}")
+    print("-" * 46)
+    print(f"Estudiantes:          {total}")
+    print(f"Promedio del curso:   {suma / total:.2f}")
+    print(f"Aprobados:            {aprobados} ({aprobados / total * 100:.1f}%)")
+    print(f"Completivos:          {completivos}")
+    print(f"Reprobados:           {reprobados}")
+    print(f"Nota más alta:        {mayor[1]} ({mayor[4]:.2f})")
+    print(f"Nota más baja:        {menor[1]} ({menor[4]:.2f})")
+    print("-" * 46)
+    return True
+
+
+def menu_estudiante_padre(id_estudiante, calificaciones, criterios, porcentajes):
+    """Submenú del Estudiante/Padre. Se repite hasta elegir volver.
+    Recibe: id_estudiante (str) del estudiante (o del hijo, si es padre),
+    calificaciones (list de list), criterios (list de str) y porcentajes (list de int).
+    Retorna: nada."""
+    seguir = True  # bandera
+
+    while seguir:
+        print("\n--- CONSULTA DE NOTAS ---")
+        print("1. Ver mis notas")
+        print("2. Guardar boletín en .txt")
+        print("3. Volver al menú principal")
+        opcion = leer_entero("Seleccione una opción: ", 1, 3)
+
+        if opcion == 1:
+            ver_notas_estudiante(id_estudiante, calificaciones)
+        elif opcion == 2:
+            generar_boletin_txt(id_estudiante, calificaciones, criterios, porcentajes)
+        else:
+            seguir = False
+
+
+def menu_reportes_admin_docente(secciones, calificaciones, criterios, porcentajes):
+    """Submenú de estadísticas, boletines (.txt) y actas finales (.csv)
+    para administradores y docentes.
+    Recibe: secciones, calificaciones, criterios y porcentajes (listas).
+    Retorna: nada."""
+    seguir = True  # bandera
+
+    while seguir:
+        print("\n--- REPORTES, ESTADÍSTICAS Y ACTAS ---")
+        print("1. Ver estadísticas de una sección")
+        print("2. Generar acta final de sección (.csv)")
+        print("3. Consultar notas / generar boletín (.txt) de un estudiante")
+        print("4. Volver")
+        opcion = leer_entero("Seleccione una opción: ", 1, 4)
+
+        if opcion == 1:
+            if len(secciones) == 0:
+                print("  No hay secciones registradas.")
+            else:
+                pos = elegir_de_lista("Seleccione una sección:", secciones)
+                mostrar_estadisticas_curso(secciones[pos], calificaciones)
+        elif opcion == 2:
+            if len(secciones) == 0:
+                print("  No hay secciones registradas.")
+            else:
+                pos = elegir_de_lista("Seleccione la sección para exportar el acta:", secciones)
+                generar_acta_final_csv(secciones[pos], calificaciones)
+        elif opcion == 3:
+            id_est = leer_texto("ID del estudiante (ej. EST-01): ").upper()
+            menu_estudiante_padre(id_est, calificaciones, criterios, porcentajes)
+        else:
+            seguir = False
+
+
+# ===========================================================================
+# 6. INICIO DE SESIÓN, MENÚS POR ROL Y CONTROLADOR PRINCIPAL (MAIN)
+# ===========================================================================
+
+def iniciar_sesion(usuarios):
+    """Valida credenciales contra la lista de usuarios registrados.
+    Recibe: usuarios (list de list con formato [id, nombre, rol, user, clave]).
+    Retorna: el registro del usuario autenticado (list) o None si falla."""
+    print("\n=== INICIO DE SESIÓN ===")
+    for intento in range(1, MAX_INTENTOS_LOGIN + 1):
+        user_input = leer_texto("Usuario: ")
+        clave_input = leer_texto("Contraseña: ")
+
+        for usuario in usuarios:
+            if usuario[3].lower() == user_input.lower() and usuario[4] == clave_input:
+                print(f"\nBienvenido/a, {usuario[1]} (Rol: {usuario[2]})")
+                return usuario
+
+        restantes = MAX_INTENTOS_LOGIN - intento
+        print(f"  Usuario o contraseña incorrectos. Intentos restantes: {restantes}")
+
+    print("  Demasiados intentos fallidos.")
+    return None
+
+
+def menu_rol_admin(sesion, anios, periodos, materias, secciones,
+                   criterios, porcentajes, nota_minima,
+                   usuarios, asignaciones, inscripciones,
+                   total_creditos, calificaciones):
+    """Menú de opciones para el rol ADMIN.
+    Recibe: sesión activa y todas las listas compartidas del sistema.
+    Retorna: tupla actualizada (nota_minima, total_creditos)."""
+    seguir = True  # bandera
+    while seguir:
+        print(f"\n=== MENÚ ADMINISTRADOR ({sesion[1]}) ===")
+        print("1. Configuración inicial (Años, Periodos, Materias, Secciones, Reglas)")
+        print("2. Gestión de usuarios, docentes e inscripciones")
+        print("3. Reportes, estadísticas y actas (.csv / .txt)")
+        print("0. Cerrar sesión")
+        opcion = leer_entero("Seleccione una opción: ", 0, 3)
+
+        if opcion == 1:
+            nota_minima = menu_configuracion_inicial(
+                anios, periodos, materias, secciones,
+                criterios, porcentajes, nota_minima
+            )
+        elif opcion == 2:
+            total_creditos = menu_usuarios_inscripciones(
+                usuarios, secciones, asignaciones, inscripciones, total_creditos
+            )
+        elif opcion == 3:
+            menu_reportes_admin_docente(secciones, calificaciones, criterios, porcentajes)
+        else:
+            print("Sesión cerrada.")
+            seguir = False
+
+    return nota_minima, total_creditos
+
+
+def menu_rol_docente(sesion, asignaciones, inscripciones, criterios,
+                     porcentajes, nota_minima, calificaciones, secciones):
+    """Menú de opciones para el rol DOCENTE.
+    Recibe: sesión activa y las listas necesarias para calificar y ver reportes.
+    Retorna: nada."""
+    seguir = True  # bandera
+    while seguir:
+        print(f"\n=== MENÚ DOCENTE ({sesion[1]}) ===")
+        print("1. Digitar calificaciones de mis secciones")
+        print("2. Reportes, estadísticas y actas (.csv / .txt)")
+        print("0. Cerrar sesión")
+        opcion = leer_entero("Seleccione una opción: ", 0, 2)
+
+        if opcion == 1:
+            menu_docente(
+                sesion[0], asignaciones, inscripciones,
+                criterios, porcentajes, nota_minima, calificaciones
+            )
+        elif opcion == 2:
+            menu_reportes_admin_docente(secciones, calificaciones, criterios, porcentajes)
+        else:
+            print("Sesión cerrada.")
+            seguir = False
+
+
+def menu_rol_consulta(sesion, calificaciones, criterios, porcentajes):
+    """Menú de consulta para los roles ESTUDIANTE y PADRE.
+    Recibe: sesión activa, calificaciones, criterios y porcentajes.
+    Retorna: nada."""
+    if sesion[2] == ROL_ESTUDIANTE:
+        menu_estudiante_padre(sesion[0], calificaciones, criterios, porcentajes)
+    else:
+        id_est = leer_texto("Ingrese el ID institucional del estudiante (ej. EST-01): ").upper()
+        menu_estudiante_padre(id_est, calificaciones, criterios, porcentajes)
+    print("Sesión cerrada.")
+
+
+def main():
+    """Controlador principal del Sistema de Gestión Académica."""
+    # Listas compartidas de Configuración (Paso 1)
+    anios = []
+    periodos = []
+    materias = []
+    secciones = []
+    criterios = []
+    porcentajes = []
+    nota_minima = NOTA_MINIMA_DEFECTO
+
+    # Listas compartidas de Usuarios e Inscripciones (Paso 2)
+    # Cuenta administradora inicial para acceder y configurar el sistema
+    usuarios = [
+        ["ADM-01", "Administrador Principal", ROL_ADMIN, "admin", "admin123"]
+    ]
+    asignaciones = []
+    inscripciones = []
+    total_creditos = 0.0  # acumulador
+
+    # Listas compartidas de Calificaciones (Pasos 3, 4 y 5)
+    calificaciones = []
+
+    sistema_activo = True  # bandera principal
+    while sistema_activo:
+        print("\n============================================")
+        print("   SISTEMA DE GESTIÓN ACADÉMICA")
+        print("============================================")
+        print("1. Iniciar sesión")
+        print("0. Salir del sistema")
+        opcion = leer_entero("Elige una opción: ", 0, 1)
+
+        if opcion == 1:
+            sesion = iniciar_sesion(usuarios)
+            if sesion is not None:
+                rol = sesion[2]
+                if rol == ROL_ADMIN:
+                    nota_minima, total_creditos = menu_rol_admin(
+                        sesion, anios, periodos, materias, secciones,
+                        criterios, porcentajes, nota_minima,
+                        usuarios, asignaciones, inscripciones,
+                        total_creditos, calificaciones
+                    )
+                elif rol == ROL_DOCENTE:
+                    menu_rol_docente(
+                        sesion, asignaciones, inscripciones, criterios,
+                        porcentajes, nota_minima, calificaciones, secciones
+                    )
+                elif rol == ROL_ESTUDIANTE or rol == ROL_PADRE:
+                    menu_rol_consulta(sesion, calificaciones, criterios, porcentajes)
+        else:
+            print("Hasta pronto.")
+            sistema_activo = False
+
+
+if __name__ == "__main__":
+    main()
