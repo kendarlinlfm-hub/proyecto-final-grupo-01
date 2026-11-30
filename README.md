@@ -20,9 +20,8 @@ menu_estudiante_padre(): menú para que el estudiante o el padre consulten las n
 Cómo funciona?: Las funciones reciben las listas de estudiantes y de notas que calcula el Integrante 4. Estas no tienen datos escritos dentro, así que sirven para cualquier estudiante que se vaya a consultar dentro del programa.
 --Ejemplo de ejecucion del programa:
 
-<img width="962" height="544" alt="image" src="https://github.com/user-attachments/assets/5652da92-7f0d-4330-92eb-17763297bf6c" />
+<img width="1886" height="1224" alt="image" src="https://github.com/user-attachments/assets/2fa0396d-c5cd-4334-a80b-03507b5a19f2" />
 
-<img width="928" height="554" alt="image" src="https://github.com/user-attachments/assets/227f9152-8130-4b16-94db-0818d04801d1" />
 
 
 
