@@ -7,18 +7,22 @@ El módulo usuarios_inscripciones.py gestiona el registro de personas y la carga
 
 Integrante #5 (Kendarlin Familia):
 
-Esta parte se encarga de mostrar las notas y tambien de guardarlas en archivos.
+Esta parte muestra las notas finales, genera boletines, muestra estadisticas, genera actas finales y las guarda en archivos.
 
-Qué hace?:
+Las Funciones son--
 
-ver_notas_estudiante(): muestra en pantalla las notas de un estudiante y tambien su promedio.
-generar_boletin_txt(): guarda el boletín de un estudiante en un archivo con formato .txt.
-mostrar_estadisticas_curso(): muestra el promedio de una materia, el porcentaje de aprobados y las notas más alta y más baja.
-generar_acta_final_csv(): guarda las notas de una materia en un archivo con formato .csv.
-menu_estudiante_padre(): menú para que el estudiante o el padre consulten las notas.
+ver_notas_estudiante(): muestra en pantalla las notas de un estudiante y su promedio.
+generar_boletin_txt(): guarda el boletín de un estudiante en un archivo .txt.
+mostrar_estadisticas_curso(): muestra el promedio de una sección, los aprobados, completivos y reprobados, y las notas más alta y más baja.
+generar_acta_final_csv(): guarda el acta de una sección en un archivo .csv.
+menu_estudiante_padre(): menú para que el estudiante o el padre consulten sus notas.
 
-Cómo funciona?: Las funciones reciben las listas de estudiantes y de notas que calcula el Integrante 4. Estas no tienen datos escritos dentro, así que sirven para cualquier estudiante que se vaya a consultar dentro del programa.
---Ejemplo de ejecucion del programa:
+Cómo funciona: Esta Usa la lista calificaciones que arma notas_calculo.py (Integrante 4), con el formato [id_estudiante, nombre, seccion, notas, nota_final, estado]. Las funciones no tienen datos escritos dentro, así que sirven para cualquier estudiante o sección.
+
+Archivos que crea esta seccion del cdigo:--
+
+boletin_ID.txt
+acta_SECCION.csv
 
 <img width="1886" height="1224" alt="image" src="https://github.com/user-attachments/assets/2fa0396d-c5cd-4334-a80b-03507b5a19f2" />
 
